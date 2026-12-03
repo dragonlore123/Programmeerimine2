@@ -1,4 +1,4 @@
-using System.Threading.Tasks;
+﻿using System.Threading.Tasks;
 using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Features.Orders;
 using MediatR;
@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace KooliProjekt.WebAPI.Controllers
 {
-    public class OrdersController : ApiControllerBase
+    public class OrdersController : AdminApiControllerBase
     {
         private readonly IMediator _mediator;
 

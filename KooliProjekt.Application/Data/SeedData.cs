@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using KooliProjekt.Application.Authentication;
 
 namespace KooliProjekt.Application.Data
 {
@@ -140,15 +141,59 @@ namespace KooliProjekt.Application.Data
             "Vaksali 17a-3, 50410 Tartu", "Jaama 2, 90503 Haapsalu", "Pikk 33-1, 44307 Rakvere"
         };
 
+        // Testkasutajad Swaggeri ja Postmani jaoks
+        public const string AdminUserName = "admin";
+        public const string AdminPassword = "Admin123!";
+        public const string TestUserName = "kasutaja";
+        public const string TestUserPassword = "Kasutaja123!";
+        public const string CustomerPassword = "Klient123!";
+
         public static void Generate(ApplicationDbContext context)
         {
-            if (context.Categories.Any())
+            if (!context.Categories.Any())
             {
-                return;
+                SeedCategoriesAndProducts(context);
+                SeedOrders(context);
             }
 
-            SeedCategoriesAndProducts(context);
-            SeedOrders(context);
+            SeedTestUsers(context);
+        }
+
+        private static void SeedTestUsers(ApplicationDbContext context)
+        {
+            if (!context.Users.Any(u => u.UserName == AdminUserName))
+            {
+                context.Users.Add(new User
+                {
+                    UserName = AdminUserName,
+                    PasswordHash = PasswordHelper.Hash(AdminPassword),
+                    IsAdmin = true
+                });
+            }
+
+            if (!context.Users.Any(u => u.UserName == TestUserName))
+            {
+                var testUser = new User
+                {
+                    UserName = TestUserName,
+                    PasswordHash = PasswordHelper.Hash(TestUserPassword),
+                    IsAdmin = false
+                };
+                context.Users.Add(testUser);
+
+                // Testkasutajale paar varasemat tellimust, et ajalugu poleks tühi
+                var orders = context.Orders
+                    .Where(o => o.Status == OrderStatus.Shipped)
+                    .OrderBy(o => o.Id)
+                    .Take(3)
+                    .ToList();
+                foreach (var order in orders)
+                {
+                    order.User = testUser;
+                }
+            }
+
+            context.SaveChanges();
         }
 
         private static void SeedCategoriesAndProducts(ApplicationDbContext context)
@@ -180,10 +225,29 @@ namespace KooliProjekt.Application.Data
             var products = context.Products.OrderBy(p => p.Id).ToList();
             var startDate = new DateTime(2026, 6, 1, 9, 0, 0);
 
+            // Kliendid on kasutajad. Kõigil on sama algparool, seega räsime selle ühe korra.
+            var customerPasswordHash = PasswordHelper.Hash(CustomerPassword);
+            var customers = new List<(string FirstName, string LastName, User User)>();
+            for (var i = 0; customers.Count < 36; i++)
+            {
+                var firstName = FirstNames[i % FirstNames.Length];
+                var lastName = LastNames[(i * 7 + i / FirstNames.Length) % LastNames.Length];
+                var userName = (Normalize(firstName) + "." + Normalize(lastName)).ToLowerInvariant();
+                if (userName.Length > 25 || customers.Any(c => c.User.UserName == userName))
+                {
+                    continue;
+                }
+
+                var user = new User { UserName = userName, PasswordHash = customerPasswordHash };
+                context.Users.Add(user);
+                customers.Add((firstName, lastName, user));
+            }
+
             for (var i = 0; i < 40; i++)
             {
-                var firstName = FirstNames[random.Next(FirstNames.Length)];
-                var lastName = LastNames[random.Next(LastNames.Length)];
+                var customer = customers[random.Next(customers.Count)];
+                var firstName = customer.FirstName;
+                var lastName = customer.LastName;
                 var orderDate = startDate
                     .AddDays(i * 4 + random.Next(0, 3))
                     .AddMinutes(random.Next(0, 600));
@@ -195,7 +259,8 @@ namespace KooliProjekt.Application.Data
                     CustomerEmail = (Normalize(firstName) + "." + Normalize(lastName) + "@example.com").ToLowerInvariant(),
                     ShippingAddress = Addresses[random.Next(Addresses.Length)],
                     // Vanemad tellimused on tarnitud, uuemad makstud või uued
-                    Status = i < 25 ? OrderStatus.Shipped : (i < 33 ? OrderStatus.Paid : OrderStatus.New)
+                    Status = i < 25 ? OrderStatus.Shipped : (i < 33 ? OrderStatus.Paid : OrderStatus.New),
+                    User = customer.User
                 };
 
                 var lineCount = random.Next(1, 5);

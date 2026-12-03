@@ -12,6 +12,8 @@ namespace KooliProjekt.Application.Dto
         public string CustomerEmail { get; set; }
         public string ShippingAddress { get; set; }
         public OrderStatus Status { get; set; }
+        public int? UserId { get; set; }
+        public string UserName { get; set; }
         public decimal Total { get; set; }
 
         public IList<OrderItemDto> Items { get; set; }

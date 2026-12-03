@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Threading.Tasks;
 using KooliProjekt.Application.Features.Products;
 using MediatR;
@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.StaticFiles;
 
 namespace KooliProjekt.WebAPI.Controllers
 {
-    public class ProductsController : ApiControllerBase
+    public class ProductsController : AdminApiControllerBase
     {
         private readonly IMediator _mediator;
 

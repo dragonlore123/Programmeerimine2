@@ -32,6 +32,8 @@ namespace KooliProjekt.Application.Features.Orders
                     CustomerEmail = order.CustomerEmail,
                     ShippingAddress = order.ShippingAddress,
                     Status = order.Status,
+                    UserId = order.UserId,
+                    UserName = order.User.UserName,
                     Total = order.Items.Sum(item => item.Quantity * item.UnitPrice)
                 })
                 .FirstOrDefaultAsync(cancellationToken);

@@ -25,6 +25,10 @@ namespace KooliProjekt.Application.Data
 
         public OrderStatus Status { get; set; }
 
+        // Kasutaja, kellele tellimus kuulub. Admini loodud tellimusel võib puududa.
+        public User User { get; set; }
+        public int? UserId { get; set; }
+
         public IList<OrderItem> Items { get; set; }
 
         public Order()

@@ -20,6 +20,10 @@ namespace KooliProjekt.Application.Features.Orders
                 .MaximumLength(100).WithMessage("CustomerEmail must not exceed 100 characters.")
                 .EmailAddress().WithMessage("CustomerEmail is not a valid e-mail address.");
 
+            RuleFor(x => x.UserId)
+                .Must(userId => !userId.HasValue || dbContext.Users.Any(u => u.Id == userId.Value))
+                .WithMessage("The specified user does not exist.");
+
             RuleFor(x => x.ShippingAddress)
                 .NotEmpty().WithMessage("ShippingAddress is required.")
                 .MaximumLength(300).WithMessage("ShippingAddress must not exceed 300 characters.");

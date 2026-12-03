@@ -12,5 +12,6 @@ namespace KooliProjekt.Application.Features.Orders
         public string CustomerEmail { get; set; }
         public string ShippingAddress { get; set; }
         public OrderStatus Status { get; set; }
+        public int? UserId { get; set; }
     }
 }

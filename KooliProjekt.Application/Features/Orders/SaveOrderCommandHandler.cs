@@ -39,6 +39,7 @@ namespace KooliProjekt.Application.Features.Orders
             order.CustomerEmail = request.CustomerEmail.Trim();
             order.ShippingAddress = request.ShippingAddress.Trim();
             order.Status = request.Status;
+            order.UserId = request.UserId;
 
             await _context.SaveChangesAsync(cancellationToken);
 
