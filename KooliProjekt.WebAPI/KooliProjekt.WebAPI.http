@@ -1,31 +1,125 @@
 @host = http://localhost:5086
 
-### Kategooriad
+### 1. Admini sisselogimine (token on vastuse "value" väljas)
+# @name adminLogin
+POST {{host}}/api/Auth/Authenticate
+Content-Type: application/json
+
+{ "userName": "admin", "password": "Admin123!" }
+
+### 2. Tavakasutaja sisselogimine
+# @name userLogin
+POST {{host}}/api/Auth/Authenticate
+Content-Type: application/json
+
+{ "userName": "kasutaja", "password": "Kasutaja123!" }
+
+@adminToken = {{adminLogin.response.body.$.value}}
+@userToken = {{userLogin.response.body.$.value}}
+
+### Ilma tokenita -> 401
 GET {{host}}/api/Categories/List/1/10
 
-### Üks toode
-GET {{host}}/api/Products/Get?Id=1
+### Tavakasutaja admini API-s -> 403
+GET {{host}}/api/Categories/List/1/10
+Authorization: Bearer {{userToken}}
+
+### ---------- Admini API ----------
+
+### Kategooriad
+GET {{host}}/api/Categories/List/1/10
+Authorization: Bearer {{adminToken}}
 
 ### Tooted kategooria järgi
 GET {{host}}/api/Products/List/1/10?categoryId=1
+Authorization: Bearer {{adminToken}}
 
 ### Tellimus koos ridadega
 GET {{host}}/api/Orders/Get?Id=1
+Authorization: Bearer {{adminToken}}
 
-### Olematu tellimus -> 404
-GET {{host}}/api/Orders/Get?Id=9999
+### Kasutajad
+GET {{host}}/api/Users/List/1/10
+Authorization: Bearer {{adminToken}}
 
-### Uus tellimus
-POST {{host}}/api/Orders/Save
+### Uus admin
+POST {{host}}/api/Users/Save
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
-{ "id": 0, "customerName": "Test Klient", "customerEmail": "test@example.com", "shippingAddress": "Pärnu mnt 1, Tallinn", "status": "New" }
+{ "id": 0, "userName": "admin2", "password": "Admin2parool!", "isAdmin": true }
 
 ### Vigane toode -> 400 koos vigadega
 POST {{host}}/api/Products/Save
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 { "id": 0, "name": "", "price": -5, "categoryId": 9999 }
 
-### Toote fotod
-GET {{host}}/api/Products/1/Files
+### ---------- Avalik API (poe klient) ----------
+
+### Registreerimine (ei vaja sisselogimist)
+POST {{host}}/api/Public/Register
+Content-Type: application/json
+
+{ "userName": "uusklient", "password": "Uusklient1!" }
+
+### Minu profiil
+GET {{host}}/api/Public/MyProfile
+Authorization: Bearer {{userToken}}
+
+### Kategooriad poes
+GET {{host}}/api/Public/Categories
+Authorization: Bearer {{userToken}}
+
+### Toodete otsing
+GET {{host}}/api/Public/Products?search=Logitech&page=1&pageSize=10
+Authorization: Bearer {{userToken}}
+
+### Toote vaade
+GET {{host}}/api/Public/Product?Id=5
+Authorization: Bearer {{userToken}}
+
+### Minu ostukorv
+GET {{host}}/api/Public/MyCart
+Authorization: Bearer {{userToken}}
+
+### Lisa toode korvi (sama toote uuesti lisamine suurendab kogust)
+POST {{host}}/api/Public/AddToCart
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "productId": 5, "quantity": 2 }
+
+### Muuda kogust (0 eemaldab toote korvist)
+POST {{host}}/api/Public/ChangeCartItem
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "productId": 5, "quantity": 1 }
+
+### Vormista tellimus
+POST {{host}}/api/Public/Checkout
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "customerName": "Test Kasutaja", "customerEmail": "kasutaja@example.com", "shippingAddress": "Pärnu mnt 1, Tallinn" }
+
+### Minu tellimuste ajalugu
+GET {{host}}/api/Public/MyOrders?page=1&pageSize=10
+Authorization: Bearer {{userToken}}
+
+### Üks minu tellimus (teise kasutaja tellimus -> 404)
+GET {{host}}/api/Public/MyOrder?Id=1
+Authorization: Bearer {{userToken}}
+
+### Tühjenda ostukorv
+DELETE {{host}}/api/Public/EmptyMyCart
+Authorization: Bearer {{userToken}}
+
+### Muuda parooli
+POST {{host}}/api/Public/ChangeMyPassword
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "currentPassword": "Kasutaja123!", "newPassword": "Kasutaja456!" }

@@ -1,0 +1,679 @@
+{
+  "info": {
+    "name": "KooliProjekt E-pood (Georg Volov)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "host",
+      "value": "http://localhost:5086"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "userToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Sisselogimine",
+      "item": [
+        {
+          "name": "Admin login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/Auth/Authenticate",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Auth",
+                "Authenticate"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"admin\",\n  \"password\": \"Admin123!\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"adminToken\", pm.response.json().value);",
+                  "pm.test(\"token saadud\", () => pm.expect(pm.response.json().value).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kasutaja login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/Auth/Authenticate",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Auth",
+                "Authenticate"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"kasutaja\",\n  \"password\": \"Kasutaja123!\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"userToken\", pm.response.json().value);",
+                  "pm.test(\"token saadud\", () => pm.expect(pm.response.json().value).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Admini API",
+      "item": [
+        {
+          "name": "Kategooriad",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Categories/List/1/10",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Categories",
+                "List",
+                "1",
+                "10"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tellimused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Orders/List/1/10",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Orders",
+                "List",
+                "1",
+                "10"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Kasutajad",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Users/List/1/10",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Users",
+                "List",
+                "1",
+                "10"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tavakasutaja admini API-s (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Categories/List/1/10",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Categories",
+                "List",
+                "1",
+                "10"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Avalik API",
+      "item": [
+        {
+          "name": "Registreeri",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/Public/Register",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "Register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"uusklient\",\n  \"password\": \"Uusklient1!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Minu profiil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Public/MyProfile",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "MyProfile"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Kategooriad",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Public/Categories",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "Categories"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Toodete otsing",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Public/Products?search=Logitech&page=1&pageSize=10",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "Products"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "Logitech"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Toode",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Public/Product?Id=5",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "Product"
+              ],
+              "query": [
+                {
+                  "key": "Id",
+                  "value": "5"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Minu ostukorv",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Public/MyCart",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "MyCart"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Lisa korvi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/Public/AddToCart",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "AddToCart"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 5,\n  \"quantity\": 2\n}"
+            }
+          }
+        },
+        {
+          "name": "Muuda kogust",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/Public/ChangeCartItem",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "ChangeCartItem"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": 5,\n  \"quantity\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Vormista tellimus",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/Public/Checkout",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "Checkout"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Test Kasutaja\",\n  \"customerEmail\": \"kasutaja@example.com\",\n  \"shippingAddress\": \"Pärnu mnt 1, Tallinn\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Minu tellimused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Public/MyOrders?page=1&pageSize=10",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "MyOrders"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "10"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Minu tellimus",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Public/MyOrder?Id=1",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "MyOrder"
+              ],
+              "query": [
+                {
+                  "key": "Id",
+                  "value": "1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tühjenda korv",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{host}}/api/Public/EmptyMyCart",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "EmptyMyCart"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Muuda parooli",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{host}}/api/Public/ChangeMyPassword",
+              "host": [
+                "{{host}}"
+              ],
+              "path": [
+                "api",
+                "Public",
+                "ChangeMyPassword"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Kasutaja123!\",\n  \"newPassword\": \"Kasutaja456!\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

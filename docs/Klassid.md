@@ -34,12 +34,18 @@ diagrams.net fail: [klassiskeem.drawio](klassiskeem.drawio)
 | CustomerEmail | string | 100 | + | |
 | ShippingAddress | string | 300 | + | |
 | Status | OrderStatus | | + | |
+| UserId | int | | | |
 | **OrderItem** | | | | |
 | Id | int | | + | + |
 | OrderId | int | | + | |
 | ProductId | int | | + | |
 | Quantity | int | | + | |
 | UnitPrice | decimal | | + | |
+| **User** | | | | |
+| Id | int | | + | + |
+| UserName | string | 25 | + | + |
+| PasswordHash | string | 100 | + | |
+| IsAdmin | bool | | + | |
 
 OrderStatus väärtused: New (uus), Paid (makstud), Shipped (tarnitud).
 
@@ -65,3 +71,18 @@ Arvutatavad väärtused (andmebaasis ei hoita):
 - Tellimust ilma toodeteta ei saa märkida makstuks
 - Tellimuse ridu saab muuta ja tellimust kustutada ainult staatuses New
 - Kliendi e-post peab olema korrektne e-posti aadress
+
+### Kasutajad ja avalik API (lisatud 28.11 tunni järel)
+
+- Kasutajanimi on unikaalne, 3–25 märki (tähed, numbrid, punkt, kriips, alakriips); parool vähemalt 8 märki
+- Parooli ei salvestata, andmebaasis on ainult PBKDF2 räsi koos soolaga
+- Sisselogimine annab JWT tokeni; admini tokenis on roll `Admin`
+- Admini API (kategooriad, tooted, tellimused, read, kasutajad) on ainult admini rolliga kasutajale
+- Avaliku registreerimisega ei saa admini õigusi; vähemalt üks admin peab alati alles jääma ja admin ei saa iseennast kustutada
+- Tellimus võib kuuluda kasutajale (UserId). Kasutaja kustutamisel jäävad tema tellimused alles ilma kasutajata
+- Kasutaja ostukorv on tema kõige uuem tellimus staatusega New
+- Kui lisad korvi toote, mis on seal juba olemas, siis suureneb kogus (uut rida ei teki); ühe toote kogus kokku kuni 1000
+- Kogus 0 eemaldab toote korvist
+- Tühja korvi ei saa vormistada; vormistamisel on nimi, korrektne e-post ja aadress kohustuslikud ning tellimus läheb staatusesse Paid (makse on simuleeritud)
+- Kasutaja näeb ja muudab ainult oma ostukorvi, oma tellimusi ja oma profiili; teise kasutaja tellimus annab vastuseks 404
+- Tellimuste ajaloos on ainult vormistatud tellimused (Paid, Shipped), ostukorv mitte

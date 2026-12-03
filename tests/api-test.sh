@@ -11,14 +11,29 @@ TMP=$(mktemp -d)
 ok()   { echo "  OK   $1"; }
 fail() { echo "  VIGA $1"; FAILED=1; }
 
+TOKEN=""   # käesoleva kasutaja JWT; tühi = sisse logimata
+
+auth() { [ -n "$TOKEN" ] && echo "Authorization: Bearer $TOKEN" || echo "X-No-Auth: 1"; }
+
 # req METHOD URL [JSON] -> kirjutab vastuse faili $TMP/body, tagastab HTTP koodi
 req() {
   local method=$1 url=$2 data=${3:-}
   if [ -n "$data" ]; then
-    curl -s -o "$TMP/body" -w '%{http_code}' -X "$method" -H 'Content-Type: application/json' -d "$data" "$url"
+    curl -s -o "$TMP/body" -w '%{http_code}' -X "$method" -H "$(auth)" -H 'Content-Type: application/json' -d "$data" "$url"
   else
-    curl -s -o "$TMP/body" -w '%{http_code}' -X "$method" "$url"
+    curl -s -o "$TMP/body" -w '%{http_code}' -X "$method" -H "$(auth)" "$url"
   fi
+}
+
+# login KASUTAJA PAROOL -> trükib tokeni
+login() {
+  curl -s -X POST -H 'Content-Type: application/json' -d "{\"userName\":\"$1\",\"password\":\"$2\"}" "$API/Auth/Authenticate" | jq -r '.value // empty'
+}
+
+# JWT keskmise osa (payload) dekodeerimine
+jwt_payload() {
+  local p; p=$(echo "$1" | cut -d. -f2 | tr '_-' '/+'); while [ $(( ${#p} % 4 )) -ne 0 ]; do p="$p="; done
+  echo "$p" | base64 -d 2>/dev/null
 }
 
 expect_code() { # nimi oodatud tegelik
@@ -31,6 +46,20 @@ expect_eq() { # nimi oodatud tegelik
 
 echo "== Swagger"
 expect_code "swagger.json" 200 "$(req GET "$HOST/swagger/v1/swagger.json")"
+
+echo "== Autentimine (JWT)"
+expect_code "sisse logimata päring" 401 "$(req GET "$API/Categories/List/1/10")"
+expect_code "vale parool" 400 "$(req POST "$API/Auth/Authenticate" '{"userName":"admin","password":"vale"}')"
+ADMIN_TOKEN=$(login admin 'Admin123!')
+USER_TOKEN=$(login kasutaja 'Kasutaja123!')
+[ -n "$ADMIN_TOKEN" ] && ok "admin sai tokeni" || fail "admin ei saanud tokenit"
+[ -n "$USER_TOKEN" ] && ok "kasutaja sai tokeni" || fail "kasutaja ei saanud tokenit"
+ROLE_CLAIM='http://schemas.microsoft.com/ws/2008/06/identity/claims/role'
+expect_eq "admini tokenis roll" "Admin" "$(jwt_payload "$ADMIN_TOKEN" | jq -r --arg r "$ROLE_CLAIM" '.[$r] // .role // "puudub"')"
+expect_eq "kasutaja tokenis roll" "puudub" "$(jwt_payload "$USER_TOKEN" | jq -r --arg r "$ROLE_CLAIM" '.[$r] // .role // "puudub"')"
+TOKEN=$USER_TOKEN
+expect_code "tavakasutaja admini API-s" 403 "$(req GET "$API/Categories/List/1/10")"
+TOKEN=$ADMIN_TOKEN
 
 echo "== Testandmed (SeedData)"
 req GET "$API/Categories/List/1/10" >/dev/null
@@ -83,16 +112,76 @@ expect_code "makstud tellimusele rida" 400 "$(req POST "$API/OrderItems/Save" "{
 echo "== Toote pildid"
 printf '\x89PNG\r\n\x1a\ntest' > "$TMP/pilt.png"
 printf 'MZ' > "$TMP/viirus.exe"
-CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -F "file=@$TMP/pilt.png" "$API/Products/1/Files")
+CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -H "$(auth)" -F "file=@$TMP/pilt.png" "$API/Products/1/Files")
 expect_code "pildi üleslaadimine" 200 "$CODE"
 FILE=$(jq -r '.value' "$TMP/body")
 req GET "$API/Products/1/Files" >/dev/null
 expect_eq "pilte tootel 1" 1 "$(jq '.value | length' "$TMP/body")"
 expect_code "pildi allalaadimine" 200 "$(req GET "$API/Products/1/Files/$FILE")"
-CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -F "file=@$TMP/viirus.exe" "$API/Products/1/Files")
+CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -H "$(auth)" -F "file=@$TMP/viirus.exe" "$API/Products/1/Files")
 expect_code ".exe fail" 400 "$CODE"
 expect_code "pildi kustutamine" 200 "$(req DELETE "$API/Products/1/Files/$FILE")"
 expect_code "kustutatud pilt" 404 "$(req GET "$API/Products/1/Files/$FILE")"
+
+echo "== Kasutajad (admin)"
+req GET "$API/Users/List/1/10" >/dev/null
+USERS=$(jq '.value.rowCount' "$TMP/body")
+[ "$USERS" -ge 35 ] && ok "kasutajaid andmebaasis: $USERS" || fail "kasutajaid liiga vähe: $USERS"
+expect_code "sama kasutajanimi" 400 "$(req POST "$API/Users/Save" '{"id":0,"userName":"kasutaja","password":"Parool123!","isAdmin":false}')"
+
+echo "== Avalik API: kasutaja konto"
+TOKEN=""
+expect_code "registreerimine" 200 "$(req POST "$API/Public/Register" '{"userName":"testklient","password":"Testklient1!"}')"
+expect_code "sama nimega registreerimine" 400 "$(req POST "$API/Public/Register" '{"userName":"testklient","password":"Testklient1!"}')"
+expect_code "liiga lühike parool" 400 "$(req POST "$API/Public/Register" '{"userName":"teine","password":"lyhike"}')"
+CLIENT_TOKEN=$(login testklient 'Testklient1!')
+[ -n "$CLIENT_TOKEN" ] && ok "uus klient logis sisse" || fail "uus klient ei saanud sisse logida"
+TOKEN=$CLIENT_TOKEN
+expect_code "uus klient admini API-s" 403 "$(req GET "$API/Orders/List/1/10")"
+expect_code "minu profiil" 200 "$(req GET "$API/Public/MyProfile")"
+expect_eq "profiili kasutajanimi" "testklient" "$(jq -r '.value.userName' "$TMP/body")"
+expect_eq "profiil ei ole admin" "false" "$(jq -r '.value.isAdmin' "$TMP/body")"
+
+echo "== Avalik API: pood ja ostukorv"
+expect_code "kategooriad" 200 "$(req GET "$API/Public/Categories")"
+expect_code "toodete otsing" 200 "$(req GET "$API/Public/Products?search=Logitech")"
+FOUND=$(jq '.value.rowCount' "$TMP/body"); [ "$FOUND" -ge 1 ] && ok "otsing leidis tooteid: $FOUND" || fail "otsing ei leidnud tooteid"
+expect_code "tühi ostukorv" 200 "$(req GET "$API/Public/MyCart")"
+expect_eq "tühja korvi ridu" 0 "$(jq '.value.items | length' "$TMP/body")"
+expect_code "vormistamine tühja korviga" 400 "$(req POST "$API/Public/Checkout" '{"customerName":"Test Klient","customerEmail":"test@example.com","shippingAddress":"Pärnu mnt 1, Tallinn"}')"
+expect_code "lisa korvi" 200 "$(req POST "$API/Public/AddToCart" '{"productId":5,"quantity":2}')"
+CART_ID=$(jq '.value.id' "$TMP/body")
+expect_code "sama toode uuesti korvi" 200 "$(req POST "$API/Public/AddToCart" '{"productId":5,"quantity":1}')"
+expect_eq "korvis ridu" 1 "$(jq '.value.items | length' "$TMP/body")"
+expect_eq "toote kogus korvis" 3 "$(jq '.value.items[0].quantity' "$TMP/body")"
+expect_code "olematu toode" 400 "$(req POST "$API/Public/AddToCart" '{"productId":99999,"quantity":1}')"
+expect_code "teine toode korvi" 200 "$(req POST "$API/Public/AddToCart" '{"productId":6,"quantity":1}')"
+expect_code "toote eemaldamine (kogus 0)" 200 "$(req POST "$API/Public/ChangeCartItem" '{"productId":6,"quantity":0}')"
+expect_eq "korvis ridu pärast eemaldamist" 1 "$(jq '.value.items | length' "$TMP/body")"
+expect_code "korvis puuduva toote muutmine" 400 "$(req POST "$API/Public/ChangeCartItem" '{"productId":7,"quantity":2}')"
+expect_code "vigane e-post" 400 "$(req POST "$API/Public/Checkout" '{"customerName":"Test Klient","customerEmail":"vigane","shippingAddress":"Pärnu mnt 1, Tallinn"}')"
+expect_code "tellimuse vormistamine" 200 "$(req POST "$API/Public/Checkout" '{"customerName":"Test Klient","customerEmail":"test@example.com","shippingAddress":"Pärnu mnt 1, Tallinn"}')"
+expect_eq "tellimuse staatus" "Paid" "$(jq -r '.value.status' "$TMP/body")"
+expect_eq "tellimus on sama korv" "$CART_ID" "$(jq '.value.id' "$TMP/body")"
+expect_code "minu tellimused" 200 "$(req GET "$API/Public/MyOrders")"
+expect_eq "kliendi tellimusi" 1 "$(jq '.value.rowCount' "$TMP/body")"
+expect_code "minu tellimus" 200 "$(req GET "$API/Public/MyOrder?Id=$CART_ID")"
+expect_code "vale praegune parool" 400 "$(req POST "$API/Public/ChangeMyPassword" '{"currentPassword":"vale","newPassword":"Uusparool1!"}')"
+
+echo "== Avalik API: teise kasutaja andmed"
+TOKEN=$USER_TOKEN
+expect_code "kasutaja: minu tellimused" 200 "$(req GET "$API/Public/MyOrders")"
+expect_eq "kasutaja tellimusi" 3 "$(jq '.value.rowCount' "$TMP/body")"
+OWN=$(jq '.value.results[0].id' "$TMP/body")
+expect_code "kasutaja: oma tellimus" 200 "$(req GET "$API/Public/MyOrder?Id=$OWN")"
+expect_code "kasutaja: teise kliendi tellimus" 404 "$(req GET "$API/Public/MyOrder?Id=$CART_ID")"
+expect_code "kasutaja: tühjenda oma korv" 200 "$(req DELETE "$API/Public/EmptyMyCart")"
+TOKEN=$CLIENT_TOKEN
+expect_code "klient: teise kasutaja tellimus" 404 "$(req GET "$API/Public/MyOrder?Id=$OWN")"
+expect_code "klient: tellimus alles pärast teise korvi tühjendamist" 200 "$(req GET "$API/Public/MyOrder?Id=$CART_ID")"
+TOKEN=$ADMIN_TOKEN
+expect_code "admin näeb kliendi tellimust" 200 "$(req GET "$API/Orders/Get?Id=$CART_ID")"
+expect_eq "tellimuse omanik" "testklient" "$(jq -r '.value.userName' "$TMP/body")"
 
 rm -rf "$TMP"
 echo
