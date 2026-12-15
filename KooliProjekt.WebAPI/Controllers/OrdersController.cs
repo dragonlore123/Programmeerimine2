@@ -1,5 +1,4 @@
 ﻿using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Features.Orders;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -28,14 +27,12 @@ namespace KooliProjekt.WebAPI.Controllers
         }
 
         [HttpGet("List/{page}/{pageSize}")]
-        public async Task<IActionResult> List(int page, int pageSize, [FromQuery] OrderStatus? status)
+        public async Task<IActionResult> List(int page, int pageSize, [FromQuery] ListOrdersQuery query)
         {
-            var query = new ListOrdersQuery
-            {
-                Page = page,
-                PageSize = pageSize,
-                Status = status
-            };
+            // Filtrid tulevad query stringist, leht ja lehe suurus aadressist
+            query ??= new ListOrdersQuery();
+            query.Page = page;
+            query.PageSize = pageSize;
 
             var result = await _mediator.Send(query);
             return Result(result);

@@ -11,5 +11,9 @@ namespace KooliProjekt.Application.Features.Public
         public int PageSize { get; set; } = 20;
         public int? CategoryId { get; set; }
         public string Search { get; set; }
+
+        // Hinnavahemik
+        public decimal? MinPrice { get; set; }
+        public decimal? MaxPrice { get; set; }
     }
 }

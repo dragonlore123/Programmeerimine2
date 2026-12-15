@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace KooliProjekt.Application.Infrastructure.Paging
 {
@@ -9,6 +9,18 @@ namespace KooliProjekt.Application.Infrastructure.Paging
         public PagedResult()
         {
             Results = new List<T>();
+        }
+
+        // Tühi tulemus olukordadeks, kus filtrite järgi ei saa ükski rida sobida
+        public static PagedResult<T> Empty(int page, int pageSize)
+        {
+            return new PagedResult<T>
+            {
+                CurrentPage = page < 1 ? 1 : page,
+                PageSize = pageSize,
+                RowCount = 0,
+                PageCount = 0
+            };
         }
     }
 }

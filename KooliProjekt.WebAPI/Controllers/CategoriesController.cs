@@ -27,14 +27,12 @@ namespace KooliProjekt.WebAPI.Controllers
         }
 
         [HttpGet("List/{page}/{pageSize}")]
-        public async Task<IActionResult> List(int page, int pageSize, [FromQuery] string name)
+        public async Task<IActionResult> List(int page, int pageSize, [FromQuery] ListCategoriesQuery query)
         {
-            var query = new ListCategoriesQuery
-            {
-                Page = page,
-                PageSize = pageSize,
-                Name = name
-            };
+            // Filtrid tulevad query stringist, leht ja lehe suurus aadressist
+            query ??= new ListCategoriesQuery();
+            query.Page = page;
+            query.PageSize = pageSize;
 
             var result = await _mediator.Send(query);
             return Result(result);

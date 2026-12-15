@@ -123,3 +123,39 @@ Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 { "currentPassword": "Kasutaja123!", "newPassword": "Kasutaja456!" }
+
+### Filtrid: tooted hinnavahemikus 10-100, ainult tellitud
+GET {{host}}/api/Products/List/1/10?minPrice=10&maxPrice=100&isOrdered=true
+Authorization: Bearer {{adminToken}}
+
+### Filtrid: tühjad kategooriad
+GET {{host}}/api/Categories/List/1/10?isEmpty=true
+Authorization: Bearer {{adminToken}}
+
+### Filtrid: saadetud tellimused kuupäevavahemikus ja summaga üle 100
+GET {{host}}/api/Orders/List/1/10?status=Shipped&dateFrom=2026-01-01&dateTo=2026-12-31&minTotal=100
+Authorization: Bearer {{adminToken}}
+
+### Filtrid: tellimused kliendi nime või e-posti järgi
+GET {{host}}/api/Orders/List/1/10?customer=tamm
+Authorization: Bearer {{adminToken}}
+
+### Filtrid: tellimuse read kogusega 2-5
+GET {{host}}/api/OrderItems/List/1/10?orderId=1&minQuantity=2&maxQuantity=5
+Authorization: Bearer {{adminToken}}
+
+### Filtrid: kasutajad, kellel pole tellimusi
+GET {{host}}/api/Users/List/1/10?hasOrders=false
+Authorization: Bearer {{adminToken}}
+
+### Filtrid: vale vahemik -> tühi tulemus
+GET {{host}}/api/Products/List/1/10?minPrice=500&maxPrice=100
+Authorization: Bearer {{adminToken}}
+
+### Filtrid: pood hinnaga kuni 50
+GET {{host}}/api/Public/Products?maxPrice=50&search=a
+Authorization: Bearer {{userToken}}
+
+### Filtrid: minu makstud tellimused
+GET {{host}}/api/Public/MyOrders?status=Paid&dateFrom=2026-01-01
+Authorization: Bearer {{userToken}}

@@ -74,6 +74,75 @@ expect_eq "tellimuste arv" 40 "$(jq '.value.rowCount' "$TMP/body")"
 req GET "$API/Orders/List/1/50?status=Shipped" >/dev/null
 expect_eq "saadetud tellimusi" 25 "$(jq '.value.rowCount' "$TMP/body")"
 
+echo "== Filtrid"
+rows() { jq '.value.rowCount' "$TMP/body"; }
+# Kategooriad: erijuht IsEmpty ja vahemik
+req GET "$API/Categories/List/1/100?isEmpty=true" >/dev/null; EMPTY_CATS=$(rows)
+req GET "$API/Categories/List/1/100?isEmpty=false" >/dev/null; FULL_CATS=$(rows)
+expect_eq "tühjad + tootega kategooriad" 36 "$((EMPTY_CATS + FULL_CATS))"
+req GET "$API/Categories/List/1/100?minProductCount=2" >/dev/null
+expect_eq "kategooriad, kus vähemalt 2 toodet (kõigil vähemalt 2)" "true" "$(jq '[.value.results[].productCount >= 2] | all' "$TMP/body")"
+expect_code "kategooriad: vale vahemik" 200 "$(req GET "$API/Categories/List/1/10?minProductCount=5&maxProductCount=1")"
+expect_eq "vale vahemiku tulemusi" 0 "$(rows)"
+req GET "$API/Categories/List/1/10?isEmpty=true&minProductCount=1" >/dev/null
+expect_eq "tühi kategooria vähemalt 1 tootega" 0 "$(rows)"
+expect_code "negatiivne toodete arv" 400 "$(req GET "$API/Categories/List/1/10?minProductCount=-1")"
+# Tooted: kindel väärtus, hinnavahemik ja erijuht IsOrdered
+req GET "$API/Products/List/1/100?minPrice=10&maxPrice=100" >/dev/null
+expect_eq "hinnad vahemikus 10-100" "true" "$(jq '[.value.results[].price | (. >= 10 and . <= 100)] | all' "$TMP/body")"
+req GET "$API/Products/List/1/100?isOrdered=true" >/dev/null; ORDERED=$(rows)
+req GET "$API/Products/List/1/100?isOrdered=false" >/dev/null; NOT_ORDERED=$(rows)
+expect_eq "tellitud + tellimata tooted" 72 "$((ORDERED + NOT_ORDERED))"
+req GET "$API/Products/List/1/100?categoryId=1&name=a" >/dev/null
+[ "$(rows)" -le 2 ] && ok "kategooria + nime filter koos ($(rows))" || fail "kategooria + nime filter andis liiga palju"
+req GET "$API/Products/List/1/10?minPrice=500&maxPrice=100" >/dev/null
+expect_eq "tooted: vale hinnavahemik" 0 "$(rows)"
+expect_eq "tooted: tühi tulemuste nimekiri" 0 "$(jq '.value.results | length' "$TMP/body")"
+expect_code "negatiivne hind" 400 "$(req GET "$API/Products/List/1/10?minPrice=-1")"
+# Tellimused: staatus, kuupäevad, summa, kasutaja ja erijuht IsEmpty
+req GET "$API/Orders/List/1/100?dateFrom=2000-01-01&dateTo=2100-12-31" >/dev/null
+expect_eq "tellimused laias kuupäevavahemikus" 40 "$(rows)"
+req GET "$API/Orders/List/1/100?dateFrom=2100-01-01" >/dev/null
+expect_eq "tulevikus tellimusi" 0 "$(rows)"
+req GET "$API/Orders/List/1/100?hasUser=true" >/dev/null; WITH_USER=$(rows)
+req GET "$API/Orders/List/1/100?hasUser=false" >/dev/null; NO_USER=$(rows)
+expect_eq "kasutajaga + kasutajata tellimused" 40 "$((WITH_USER + NO_USER))"
+req GET "$API/Orders/List/1/100?minTotal=100" >/dev/null
+expect_eq "summa vähemalt 100" "true" "$(jq '[.value.results[].total >= 100] | all' "$TMP/body")"
+req GET "$API/Orders/List/1/100?status=Shipped&minTotal=0" >/dev/null
+expect_eq "saadetud tellimused summafiltriga" 25 "$(rows)"
+req GET "$API/Orders/List/1/10?dateFrom=2026-12-31&dateTo=2026-01-01" >/dev/null
+expect_eq "tellimused: vale kuupäevavahemik" 0 "$(rows)"
+req GET "$API/Orders/List/1/10?minTotal=500&maxTotal=100" >/dev/null
+expect_eq "tellimused: vale summavahemik" 0 "$(rows)"
+req GET "$API/Orders/List/1/10?isEmpty=true&minTotal=1" >/dev/null
+expect_eq "tühi tellimus summaga" 0 "$(rows)"
+req GET "$API/Orders/List/1/10?userId=1&hasUser=false" >/dev/null
+expect_eq "kindla kasutaja kasutajata tellimused" 0 "$(rows)"
+# Tellimuste read: kogus ja ühikuhind
+req GET "$API/OrderItems/List/1/100?minQuantity=2" >/dev/null
+expect_eq "read kogusega vähemalt 2" "true" "$(jq '[.value.results[].quantity >= 2] | all' "$TMP/body")"
+req GET "$API/OrderItems/List/1/10?minQuantity=5&maxQuantity=1" >/dev/null
+expect_eq "read: vale koguse vahemik" 0 "$(rows)"
+req GET "$API/OrderItems/List/1/10?minUnitPrice=100&maxUnitPrice=10" >/dev/null
+expect_eq "read: vale hinnavahemik" 0 "$(rows)"
+# Kasutajad: IsAdmin, tellimuste arv ja erijuht HasOrders
+req GET "$API/Users/List/1/100" >/dev/null; ALL_USERS=$(rows)
+req GET "$API/Users/List/1/100?hasOrders=true" >/dev/null; BUYERS=$(rows)
+req GET "$API/Users/List/1/100?hasOrders=false" >/dev/null; NON_BUYERS=$(rows)
+expect_eq "tellimustega + tellimusteta kasutajad" "$ALL_USERS" "$((BUYERS + NON_BUYERS))"
+req GET "$API/Users/List/1/10?isAdmin=true&userName=admin" >/dev/null
+expect_eq "admin kasutajanimega admin" 1 "$(rows)"
+req GET "$API/Users/List/1/10?minOrderCount=3&maxOrderCount=1" >/dev/null
+expect_eq "kasutajad: vale vahemik" 0 "$(rows)"
+req GET "$API/Users/List/1/10?hasOrders=false&minOrderCount=1" >/dev/null
+expect_eq "tellimusteta kasutaja vähemalt 1 tellimusega" 0 "$(rows)"
+# Avalik pood
+req GET "$API/Public/Products?minPrice=500&maxPrice=100" >/dev/null
+expect_eq "pood: vale hinnavahemik" 0 "$(rows)"
+req GET "$API/Public/Products?maxPrice=50&pageSize=100" >/dev/null
+expect_eq "pood: hind kuni 50" "true" "$(jq '[.value.results[].price <= 50] | all' "$TMP/body")"
+
 echo "== Get ja NotFound"
 expect_code "tellimus 1" 200 "$(req GET "$API/Orders/Get?Id=1")"
 ITEMS=$(jq '.value.items | length' "$TMP/body")
@@ -166,6 +235,12 @@ expect_eq "tellimus on sama korv" "$CART_ID" "$(jq '.value.id' "$TMP/body")"
 expect_code "minu tellimused" 200 "$(req GET "$API/Public/MyOrders")"
 expect_eq "kliendi tellimusi" 1 "$(jq '.value.rowCount' "$TMP/body")"
 expect_code "minu tellimus" 200 "$(req GET "$API/Public/MyOrder?Id=$CART_ID")"
+req GET "$API/Public/MyOrders?status=New" >/dev/null
+expect_eq "minu tellimused staatusega New (ostukorv)" 0 "$(jq '.value.rowCount' "$TMP/body")"
+req GET "$API/Public/MyOrders?status=Paid&dateFrom=2000-01-01" >/dev/null
+expect_eq "minu makstud tellimused" 1 "$(jq '.value.rowCount' "$TMP/body")"
+req GET "$API/Public/MyOrders?dateFrom=2026-12-31&dateTo=2026-01-01" >/dev/null
+expect_eq "minu tellimused: vale vahemik" 0 "$(jq '.value.rowCount' "$TMP/body")"
 expect_code "vale praegune parool" 400 "$(req POST "$API/Public/ChangeMyPassword" '{"currentPassword":"vale","newPassword":"Uusparool1!"}')"
 
 echo "== Avalik API: teise kasutaja andmed"

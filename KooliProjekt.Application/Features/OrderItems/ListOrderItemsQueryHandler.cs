@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,6 +22,15 @@ namespace KooliProjekt.Application.Features.OrderItems
 
         public async Task<OperationResult<PagedResult<OrderItemDto>>> Handle(ListOrderItemsQuery request, CancellationToken cancellationToken)
         {
+            var result = new OperationResult<PagedResult<OrderItemDto>>();
+
+            // Vahemiku algus suurem kui lõpp - ükski rida ei sobi
+            if (request.MinQuantity > request.MaxQuantity || request.MinUnitPrice > request.MaxUnitPrice)
+            {
+                result.Value = PagedResult<OrderItemDto>.Empty(request.Page, request.PageSize);
+                return result;
+            }
+
             IQueryable<OrderItem> query = _context.OrderItems.AsNoTracking();
 
             if (request.OrderId.HasValue)
@@ -28,7 +38,37 @@ namespace KooliProjekt.Application.Features.OrderItems
                 query = query.Where(item => item.OrderId == request.OrderId.Value);
             }
 
-            var result = new OperationResult<PagedResult<OrderItemDto>>();
+            if (request.ProductId.HasValue)
+            {
+                query = query.Where(item => item.ProductId == request.ProductId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.ProductName))
+            {
+                var productName = request.ProductName.Trim();
+                query = query.Where(item => item.Product.Name.Contains(productName));
+            }
+
+            if (request.MinQuantity.HasValue)
+            {
+                query = query.Where(item => item.Quantity >= request.MinQuantity.Value);
+            }
+
+            if (request.MaxQuantity.HasValue)
+            {
+                query = query.Where(item => item.Quantity <= request.MaxQuantity.Value);
+            }
+
+            if (request.MinUnitPrice.HasValue)
+            {
+                query = query.Where(item => item.UnitPrice >= request.MinUnitPrice.Value);
+            }
+
+            if (request.MaxUnitPrice.HasValue)
+            {
+                query = query.Where(item => item.UnitPrice <= request.MaxUnitPrice.Value);
+            }
+
             result.Value = await query
                 .OrderBy(item => item.OrderId)
                 .ThenBy(item => item.Id)

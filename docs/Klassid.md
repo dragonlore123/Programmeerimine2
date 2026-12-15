@@ -86,3 +86,22 @@ Arvutatavad väärtused (andmebaasis ei hoita):
 - Tühja korvi ei saa vormistada; vormistamisel on nimi, korrektne e-post ja aadress kohustuslikud ning tellimus läheb staatusesse Paid (makse on simuleeritud)
 - Kasutaja näeb ja muudab ainult oma ostukorvi, oma tellimusi ja oma profiili; teise kasutaja tellimus annab vastuseks 404
 - Tellimuste ajaloos on ainult vormistatud tellimused (Paid, Shipped), ostukorv mitte
+
+### Loendite filtrid (lisatud 12.12 tunni järel)
+
+Kõik loendipäringud võtavad filtrid query stringist, nt `GET /api/Orders/List/1/10?status=Shipped&minTotal=100`. Filtrid kehtivad koos (AND).
+
+| Loend | Kindel väärtus | Otsing teksti osa järgi | Vahemik | Erijuht |
+|---|---|---|---|---|
+| Kategooriad | | `name` | `minProductCount`, `maxProductCount` | `isEmpty` (pole ühtegi toodet) |
+| Tooted | `categoryId` | `name` | `minPrice`, `maxPrice` | `isOrdered` (toodet on tellitud) |
+| Tellimused | `status`, `userId` | `customer` (nimi või e-post) | `dateFrom`, `dateTo`, `minTotal`, `maxTotal` | `isEmpty` (ridadeta), `hasUser` (admini loodud on ilma kasutajata) |
+| Tellimuse read | `orderId`, `productId` | `productName` | `minQuantity`, `maxQuantity`, `minUnitPrice`, `maxUnitPrice` | |
+| Kasutajad | `isAdmin` | `userName` | `minOrderCount`, `maxOrderCount` | `hasOrders` |
+| Pood (avalik) | `categoryId` | `search` (nimi või kirjeldus) | `minPrice`, `maxPrice` | |
+| Minu tellimused (avalik) | `status` | | `dateFrom`, `dateTo` | |
+
+Reeglid:
+- `dateTo` on kaasa arvatud: `dateTo=2026-12-31` annab ka 31.12 tehtud tellimused
+- Negatiivne hind, kogus või arv annab valideerimisvea (400)
+- Kui filtrite järgi ei saa ükski rida sobida, tagastab handler kohe tühja `PagedResult`-i ilma andmebaasi päringuta. Sellised juhud: vahemiku algus on suurem kui lõpp; `isEmpty=true` koos `minProductCount` või `minTotal` > 0; `isEmpty=false` koos `maxProductCount=0`; `hasOrders=false` koos `minOrderCount` > 0; `hasOrders=true` koos `maxOrderCount=0`; `userId` koos `hasUser=false`; minu tellimustes `status=New` (ostukorv ei ole ajaloos)

@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,6 +22,15 @@ namespace KooliProjekt.Application.Features.Products
 
         public async Task<OperationResult<PagedResult<ProductListItemDto>>> Handle(ListProductsQuery request, CancellationToken cancellationToken)
         {
+            var result = new OperationResult<PagedResult<ProductListItemDto>>();
+
+            // Hinnavahemiku algus on suurem kui lõpp - ükski toode ei saa sobida
+            if (request.MinPrice > request.MaxPrice)
+            {
+                result.Value = PagedResult<ProductListItemDto>.Empty(request.Page, request.PageSize);
+                return result;
+            }
+
             IQueryable<Product> query = _context.Products.AsNoTracking();
 
             if (request.CategoryId.HasValue)
@@ -30,10 +40,27 @@ namespace KooliProjekt.Application.Features.Products
 
             if (!string.IsNullOrWhiteSpace(request.Name))
             {
-                query = query.Where(product => product.Name.Contains(request.Name));
+                var name = request.Name.Trim();
+                query = query.Where(product => product.Name.Contains(name));
             }
 
-            var result = new OperationResult<PagedResult<ProductListItemDto>>();
+            if (request.MinPrice.HasValue)
+            {
+                query = query.Where(product => product.Price >= request.MinPrice.Value);
+            }
+
+            if (request.MaxPrice.HasValue)
+            {
+                query = query.Where(product => product.Price <= request.MaxPrice.Value);
+            }
+
+            if (request.IsOrdered.HasValue)
+            {
+                query = request.IsOrdered.Value
+                    ? query.Where(product => product.OrderItems.Any())
+                    : query.Where(product => !product.OrderItems.Any());
+            }
+
             result.Value = await query
                 .OrderBy(product => product.Name)
                 .Select(product => new ProductListItemDto

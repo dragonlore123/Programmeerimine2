@@ -21,6 +21,15 @@ namespace KooliProjekt.Application.Features.Public
 
         public async Task<OperationResult<PagedResult<ProductListItemDto>>> Handle(ShopProductsQuery request, CancellationToken cancellationToken)
         {
+            var result = new OperationResult<PagedResult<ProductListItemDto>>();
+
+            // Hinnavahemiku algus on suurem kui lõpp - ükski toode ei sobi
+            if (request.MinPrice > request.MaxPrice)
+            {
+                result.Value = PagedResult<ProductListItemDto>.Empty(request.Page, request.PageSize);
+                return result;
+            }
+
             IQueryable<Product> query = _context.Products.AsNoTracking();
 
             if (request.CategoryId.HasValue)
@@ -34,7 +43,16 @@ namespace KooliProjekt.Application.Features.Public
                 query = query.Where(product => product.Name.Contains(search) || product.Description.Contains(search));
             }
 
-            var result = new OperationResult<PagedResult<ProductListItemDto>>();
+            if (request.MinPrice.HasValue)
+            {
+                query = query.Where(product => product.Price >= request.MinPrice.Value);
+            }
+
+            if (request.MaxPrice.HasValue)
+            {
+                query = query.Where(product => product.Price <= request.MaxPrice.Value);
+            }
+
             result.Value = await query
                 .OrderBy(product => product.Name)
                 .Select(product => new ProductListItemDto
